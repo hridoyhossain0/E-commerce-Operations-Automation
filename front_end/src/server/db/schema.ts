@@ -7,9 +7,12 @@ import {
   timestamp,
   json,
   unique,
+  index,
 } from "drizzle-orm/pg-core";
 
-// --- Better Auth Managed Tables ---
+// ============================================================================
+// Better Auth Managed Tables
+// ============================================================================
 export const users = pgTable("users", {
   id: uuid("id").primaryKey().defaultRandom(),
   email: text("email").notNull().unique(),
@@ -55,46 +58,59 @@ export const verifications = pgTable("verifications", {
   updatedAt: timestamp("updated_at").notNull().defaultNow().$onUpdate(() => new Date()),
 });
 
-// --- Workspace & Tenant Tables ---
+// ============================================================================
+// Workspace & Tenant Tables
+// ============================================================================
 
 export const workspaces = pgTable("workspaces", {
   id: uuid("id").primaryKey().defaultRandom(),
-  name: text("name").notNull(),         // e.g., "Acme Apparel", "Zenith Goods"
-  slug: text("slug").notNull().unique(), // e.g., "acme-apparel"
-  ownerId: uuid("owner_id").notNull(),   // Reference to Better Auth users.id
+  name: text("name").notNull(),
+  slug: text("slug").notNull().unique(),
+  ownerId: uuid("owner_id").notNull(),
   currency: text("currency").notNull().default("USD"),
   timezone: text("timezone").notNull().default("America/New_York"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow().$onUpdate(() => new Date()),
-});
+}, (tbl) => ({
+  ownerIdx: index("workspaces_owner_idx").on(tbl.ownerId),
+}));
 
 export const workspaceMembers = pgTable("workspace_members", {
   id: uuid("id").primaryKey().defaultRandom(),
   workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
-  userId: uuid("user_id").notNull(),      // Reference to Better Auth users.id
+  userId: uuid("user_id").notNull(),
   role: text("role").notNull().default("operator"), // owner | admin | operator
   joinedAt: timestamp("joined_at").notNull().defaultNow(),
 }, (tbl) => ({
   uniqueWorkspaceUser: unique().on(tbl.workspaceId, tbl.userId),
+  userIdx: index("workspace_members_user_idx").on(tbl.userId),
 }));
 
-// --- Operational Tables ---
+// ============================================================================
+// Operational Tables
+// ============================================================================
 
 export const orders = pgTable("orders", {
   id: uuid("id").primaryKey().defaultRandom(),
   workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
-  orderNumber: text("order_number").notNull(),           // e.g., "#10023"
+  orderNumber: text("order_number").notNull(),
   customerName: text("customer_name").notNull(),
   customerEmail: text("customer_email").notNull(),
   shippingAddress: text("shipping_address").notNull(),
-  totalAmount: integer("total_amount").notNull(),         // in cents
+  totalAmount: integer("total_amount").notNull(),
   currency: text("currency").notNull().default("USD"),
-  fulfillmentStatus: text("fulfillment_status").notNull().default("pending"), // pending | processing | shipped | delivered | exception
-  paymentStatus: text("payment_status").notNull().default("pending"), // pending | authorized | paid | failed | refunded
+  fulfillmentStatus: text("fulfillment_status").notNull().default("pending"),
+  paymentStatus: text("payment_status").notNull().default("pending"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   orderDate: timestamp("order_date").notNull(),
-  rawDataJson: json("raw_data_json").$default(() => ({})), // Raw CSV/Store API data for audit
-});
+  rawDataJson: json("raw_data_json").$default(() => ({})),
+}, (tbl) => ({
+  workspaceIdx: index("orders_workspace_idx").on(tbl.workspaceId),
+  orderNumberIdx: index("orders_order_number_idx").on(tbl.orderNumber),
+  customerEmailIdx: index("orders_customer_email_idx").on(tbl.customerEmail),
+  orderDateIdx: index("orders_order_date_idx").on(tbl.orderDate),
+  fulfillmentStatusIdx: index("orders_fulfillment_status_idx").on(tbl.fulfillmentStatus),
+}));
 
 export const orderItems = pgTable("order_items", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -102,8 +118,11 @@ export const orderItems = pgTable("order_items", {
   sku: text("sku").notNull(),
   name: text("name").notNull(),
   quantity: integer("quantity").notNull().default(1),
-  price: integer("price").notNull(), // per-unit price in cents
-});
+  price: integer("price").notNull(),
+}, (tbl) => ({
+  orderIdx: index("order_items_order_idx").on(tbl.orderId),
+  skuIdx: index("order_items_sku_idx").on(tbl.sku),
+}));
 
 export const inventoryItems = pgTable("inventory_items", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -111,38 +130,52 @@ export const inventoryItems = pgTable("inventory_items", {
   sku: text("sku").notNull(),
   productName: text("product_name").notNull(),
   stockQuantity: integer("stock_quantity").notNull().default(0),
-  safetyStock: integer("safety_stock").notNull().default(5),   // Minimum stock threshold
-  warehouseLocation: text("warehouse_location"),             // Optional
-  status: text("status").notNull().default("healthy"),       // healthy | low_stock | negative_stock | out_of_stock
+  safetyStock: integer("safety_stock").notNull().default(5),
+  warehouseLocation: text("warehouse_location"),
+  status: text("status").notNull().default("healthy"),
   lastUpdated: timestamp("last_updated").notNull().defaultNow(),
-});
+}, (tbl) => ({
+  workspaceIdx: index("inventory_items_workspace_idx").on(tbl.workspaceId),
+  skuIdx: index("inventory_items_sku_idx").on(tbl.sku),
+  statusIdx: index("inventory_items_status_idx").on(tbl.status),
+}));
 
 export const exceptions = pgTable("exceptions", {
   id: uuid("id").primaryKey().defaultRandom(),
   workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
-  // Exception can reference either an order or an inventory item (or neither for rule-generated)
   orderId: uuid("order_id").references(() => orders.id, { onDelete: "set null" }),
   inventoryItemId: uuid("inventory_item_id").references(() => inventoryItems.id, { onDelete: "set null" }),
-  type: text("type").notNull(), // missing_address | sla_breach | negative_stock | low_stock | duplicate_order | unresolved_return | customer_confirmation
-  severity: text("severity").notNull(), // critical | warning | needs_info
-  status: text("status").notNull().default("open"), // open | resolved | ignored
-  detailsJson: json("details_json").$default(() => ({})), // Additional context (e.g., expected delivery date, actual address)
+  type: text("type").notNull(),
+  severity: text("severity").notNull(),
+  status: text("status").notNull().default("open"),
+  detailsJson: json("details_json").$default(() => ({})),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   resolvedAt: timestamp("resolved_at"),
-  resolvedBy: uuid("resolved_by").references(() => users.id, { onDelete: "set null" }), // Better Auth user
-});
+  resolvedBy: uuid("resolved_by").references(() => users.id, { onDelete: "set null" }),
+}, (tbl) => ({
+  workspaceIdx: index("exceptions_workspace_idx").on(tbl.workspaceId),
+  orderIdx: index("exceptions_order_idx").on(tbl.orderId),
+  inventoryIdx: index("exceptions_inventory_idx").on(tbl.inventoryItemId),
+  typeIdx: index("exceptions_type_idx").on(tbl.type),
+  severityIdx: index("exceptions_severity_idx").on(tbl.severity),
+  statusIdx: index("exceptions_status_idx").on(tbl.status),
+  createdAtIdx: index("exceptions_created_at_idx").on(tbl.createdAt),
+}));
 
 export const exceptionRules = pgTable("exception_rules", {
   id: uuid("id").primaryKey().defaultRandom(),
   workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
-  name: text("name").notNull(),           // e.g., "SLA Breach 48h"
-  conditionType: text("condition_type").notNull(), // order_total | stock_quantity | address_valid | duplicate
-  thresholdValue: integer("threshold_value"), // Numeric threshold (cents, quantity, etc.)
-  severity: text("severity").notNull(), // critical | warning | needs_info
+  name: text("name").notNull(),
+  conditionType: text("condition_type").notNull(),
+  thresholdValue: integer("threshold_value"),
+  severity: text("severity").notNull(),
   isActive: boolean("is_active").notNull().default(true),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
-});
+}, (tbl) => ({
+  workspaceIdx: index("exception_rules_workspace_idx").on(tbl.workspaceId),
+  isActiveIdx: index("exception_rules_active_idx").on(tbl.isActive),
+}));
 
 export const importAuditLogs = pgTable("import_audit_logs", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -151,11 +184,15 @@ export const importAuditLogs = pgTable("import_audit_logs", {
   totalRows: integer("total_rows").notNull(),
   importedRows: integer("imported_rows").notNull().default(0),
   exceptionCount: integer("exception_count").notNull().default(0),
-  status: text("status").notNull().default("pending"), // pending | completed | failed
+  status: text("status").notNull().default("pending"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
-});
+}, (tbl) => ({
+  workspaceIdx: index("import_audit_logs_workspace_idx").on(tbl.workspaceId),
+}));
 
-// Type exports
+// ============================================================================
+// Type Exports
+// ============================================================================
 export type Workspace = typeof workspaces.$inferSelect;
 export type WorkspaceMember = typeof workspaceMembers.$inferSelect;
 export type Order = typeof orders.$inferSelect;
@@ -166,7 +203,7 @@ export type ExceptionRule = typeof exceptionRules.$inferSelect;
 export type ImportAuditLog = typeof importAuditLogs.$inferSelect;
 export type User = typeof users.$inferSelect;
 
-// Exception types
+// Enum-like types
 export type ExceptionType =
   | "missing_address"
   | "sla_breach"

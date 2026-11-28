@@ -3,23 +3,72 @@ import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { AppShell } from "@/components/layout/app-shell";
 import { Suspense } from "react";
+import { db } from "@/server/db";
+import * as schema from "@/server/db/schema";
+import { eq, desc } from "drizzle-orm";
+import { getActiveWorkspaceId } from "@/server/db/workspace";
 
 async function getDashboardData() {
-  const session = await auth.api.getSession({ headers: await headers() });
+  const headList = await headers();
+  const session = await auth.api.getSession({ headers: headList });
+  
   if (!session) {
     redirect("/auth/login");
   }
 
-  // Get the first workspace the user belongs to
-  // In a real app, we'd get this from a session cookie or workspace context
-  const workspaceId = session.user.id; // placeholder - we need workspace logic
+  try {
+    // Get all workspaces for current user
+    const memberships = await db
+      .select({
+        workspace: schema.workspaces,
+        role: schema.workspaceMembers.role,
+      })
+      .from(schema.workspaceMembers)
+      .innerJoin(schema.workspaces, eq(schema.workspaceMembers.workspaceId, schema.workspaces.id))
+      .where(eq(schema.workspaceMembers.userId, session.user.id))
+      .orderBy(desc(schema.workspaceMembers.joinedAt));
 
-  return {
-    workspaceName: "Acme Apparel",
-    currentWorkspace: { id: workspaceId, name: "Acme Apparel", slug: "acme-apparel", role: "owner" },
-    workspaces: [{ id: workspaceId, name: "Acme Apparel", slug: "acme-apparel", role: "owner" }],
-    user: { name: session.user.name, email: session.user.email, image: session.user.image },
-  };
+    if (memberships.length === 0) {
+      // No workspaces - in a real app, redirect to onboarding/create workspace
+      // For now, we'll return a state that allows creating one
+      return {
+        workspaceName: "No Workspace",
+        currentWorkspace: null,
+        workspaces: [],
+        user: { name: session.user.name, email: session.user.email, image: session.user.image },
+      };
+    }
+
+    // Identify active workspace ID (from header or first one)
+    const activeWorkspaceId = await getActiveWorkspaceId(session.user.id, headList);
+    const currentMembership = memberships.find(m => m.workspace.id === activeWorkspaceId) || memberships[0];
+
+    return {
+      workspaceName: currentMembership.workspace.name,
+      currentWorkspace: { 
+        id: currentMembership.workspace.id, 
+        name: currentMembership.workspace.name, 
+        slug: currentMembership.workspace.slug, 
+        role: currentMembership.role 
+      },
+      workspaces: memberships.map(m => ({
+        id: m.workspace.id,
+        name: m.workspace.name,
+        slug: m.workspace.slug,
+        role: m.role
+      })),
+      user: { name: session.user.name, email: session.user.email, image: session.user.image },
+    };
+  } catch (error) {
+    console.error("Dashboard layout data fetch error:", error);
+    // Fallback if DB check fails or no workspace
+    return {
+      workspaceName: "Loading...",
+      currentWorkspace: null,
+      workspaces: [],
+      user: { name: session.user.name, email: session.user.email, image: session.user.image },
+    };
+  }
 }
 
 function DashboardSkeleton() {

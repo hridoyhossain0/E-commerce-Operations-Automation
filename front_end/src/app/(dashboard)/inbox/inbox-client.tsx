@@ -1,119 +1,294 @@
 "use client";
 
 import * as React from "react";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { cn } from "@/lib/utils";
+import { DataTable } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { SearchBar } from "@/components/shared/search-bar";
-import { getExceptionsAction, resolveExceptionAction } from "@/server/actions/triage";
-import { Exception } from "@/server/db/schema";
-import { toast } from "@/components/ui/toast";
+import { Drawer } from "@/components/ui/drawer";
+import { EmptyState } from "@/shared/empty-state";
+import { 
+  getExceptionsAction, 
+  resolveExceptionAction, 
+  snoozeExceptionAction,
+  assignExceptionAction,
+  getExceptionAction
+} from "@/server/actions/triage";
+import type { Exception, ExceptionSeverity, ExceptionStatus } from "@/server/db/schema";
+import { toast } from "sonner";
+import { AlertCircle, Clock, CheckCircle, UserPlus, MoreHorizontal, ExternalLink } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
 
 export function ExceptionInboxClient() {
-  const [exceptions, setExceptions] = React.useState<any[]>([]);
+  const [exceptions, setExceptions] = React.useState<Exception[]>([]);
+  const [total, setTotal] = React.useState(0);
   const [loading, setLoading] = React.useState(true);
-  const [filters, setFilters] = React.useState<string[]>([]);
+  const [search, setSearch] = React.useState("");
+  const [severityFilter, setSeverityFilter] = React.useState<ExceptionSeverity[]>([]);
+  const [selectedException, setSelectedException] = React.useState<Exception | null>(null);
+  const [isDrawerOpen, setIsDrawerOpen] = React.useState(false);
+  const [isResolving, setIsResolving] = React.useState(false);
 
   const loadExceptions = async () => {
     setLoading(true);
-    // Placeholder workspace ID - in real app, get from context
-    const result = await getExceptionsAction("workspace-id-placeholder");
+    const result = await getExceptionsAction({
+      search,
+      severity: severityFilter,
+      status: ["open"],
+    });
+
     if (result.success) {
-      setExceptions(result.data || []);
+      setExceptions(result.data.exceptions);
+      setTotal(result.data.total);
     } else {
-      toast.error("Failed to load exceptions");
+      toast.error("Failed to load exceptions", { description: result.error });
     }
     setLoading(false);
   };
 
   React.useEffect(() => {
     loadExceptions();
-  }, []);
+  }, [search, severityFilter]);
 
-  const handleResolve = async (id: string) => {
-    const result = await resolveExceptionAction(id);
-    if (result.success) {
-      toast.success("Exception resolved");
-      loadExceptions();
-    } else {
-      toast.error("Failed to resolve exception");
-    }
+  const handleRowClick = (exception: Exception) => {
+    setSelectedException(exception);
+    setIsDrawerOpen(true);
   };
 
+  const handleResolve = async (id: string, note?: string) => {
+    setIsResolving(true);
+    const result = await resolveExceptionAction(id, note);
+    if (result.success) {
+      toast.success("Exception resolved");
+      setIsDrawerOpen(false);
+      loadExceptions();
+    } else {
+      toast.error("Failed to resolve", { description: result.error });
+    }
+    setIsResolving(false);
+  };
+
+  const severityTabs: { label: string; value: ExceptionSeverity | "all" }[] = [
+    { label: "All", value: "all" },
+    { label: "Critical", value: "critical" },
+    { label: "Warning", value: "warning" },
+    { label: "Needs Info", value: "needs_info" },
+  ];
+
+  const columns = [
+    {
+      key: "id",
+      header: "ID",
+      className: "w-24",
+      render: (row: Exception) => <span className="text-mono-xs text-[var(--text-muted)] uppercase">{row.id.slice(0, 8)}</span>
+    },
+    {
+      key: "type",
+      header: "Type",
+      render: (row: Exception) => (
+        <div className="flex flex-col">
+          <span className="font-medium text-sm">{row.type.replace(/_/g, " ")}</span>
+          <span className="text-xs text-[var(--text-muted)] truncate max-w-[200px]">
+            {row.detailsJson ? JSON.stringify(row.detailsJson).slice(0, 50) + "..." : "No details"}
+          </span>
+        </div>
+      )
+    },
+    {
+      key: "reference",
+      header: "Reference",
+      render: (row: Exception) => (
+        <div className="flex items-center gap-2">
+          <span className="font-mono text-sm">{(row.detailsJson as any)?.orderNumber || (row.detailsJson as any)?.sku || "—"}</span>
+        </div>
+      )
+    },
+    {
+      key: "severity",
+      header: "Severity",
+      render: (row: Exception) => (
+        <Badge variant={row.severity as any} dot>
+          {row.severity.replace("_", " ")}
+        </Badge>
+      )
+    },
+    {
+      key: "createdAt",
+      header: "Age",
+      render: (row: Exception) => {
+        const diff = Date.now() - new Date(row.createdAt).getTime();
+        const hours = Math.floor(diff / (1000 * 60 * 60));
+        if (hours < 1) return "Just now";
+        if (hours < 24) return `${hours}h ago`;
+        return `${Math.floor(hours / 24)}d ago`;
+      }
+    },
+    {
+      key: "actions",
+      header: "",
+      align: "right" as const,
+      render: (row: Exception) => (
+        <Button variant="ghost" size="sm" onClick={(e) => {
+          e.stopPropagation();
+          handleResolve(row.id);
+        }}>
+          Quick Resolve
+        </Button>
+      )
+    }
+  ];
+
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-6 h-full">
       <div className="flex items-center justify-between">
-        <h1 className="text-h1">Exception Inbox</h1>
-        <Button onClick={loadExceptions} variant="outline" size="sm">Refresh</Button>
+        <div>
+          <h1 className="text-display">Exception Inbox</h1>
+          <p className="text-[var(--text-secondary)] text-sm">Triage and resolve operational exceptions.</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button variant="secondary" size="sm" onClick={loadExceptions}>
+            Refresh
+          </Button>
+          <Button variant="primary" size="sm">
+            Bulk Resolve
+          </Button>
+        </div>
       </div>
 
-      <SearchBar
-        placeholder="Search orders, SKUs, or customers..."
-        filters={[
-          {
-            key: "severity",
-            label: "Severity",
-            options: [
-              { value: "critical", label: "Critical" },
-              { value: "warning", label: "Warning" },
-              { value: "needs_info", label: "Needs Info" },
-            ],
-          },
-        ]}
-        activeFilters={filters}
-        onFilterChange={setFilters}
-      />
-
-      <div className="rounded-[var(--radius-lg)] border border-[var(--border)] overflow-hidden">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Reference</TableHead>
-              <TableHead>Type</TableHead>
-              <TableHead>Severity</TableHead>
-              <TableHead>Created</TableHead>
-              <TableHead className="text-right">Actions</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {loading ? (
-              <TableRow>
-                <TableCell colSpan={5} className="text-center py-10">Loading...</TableCell>
-              </TableRow>
-            ) : exceptions.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={5} className="text-center py-10 text-[var(--text-muted)]">No exceptions found.</TableCell>
-              </TableRow>
-            ) : (
-              exceptions.map((exception) => (
-                <TableRow key={exception.id}>
-                  <TableCell className="font-mono">{exception.orderNumber || exception.sku || exception.id.slice(0, 8)}</TableCell>
-                  <TableCell className="capitalize">{exception.type.replace("_", " ")}</TableCell>
-                  <TableCell>
-                    <Badge className={cn(
-                      "capitalize",
-                      exception.severity === "critical" ? "bg-[var(--critical)]/10 text-[var(--critical)]" :
-                      exception.severity === "warning" ? "bg-[var(--warning)]/10 text-[var(--warning)]" :
-                      "bg-[var(--info)]/10 text-[var(--info)]"
-                    )}>
-                      {exception.severity}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>{new Date(exception.createdAt).toLocaleDateString()}</TableCell>
-                  <TableCell className="text-right">
-                    <Button variant="ghost" size="sm" onClick={() => handleResolve(exception.id)}>Resolve</Button>
-                  </TableCell>
-                </TableRow>
-              ))
-            )}
-          </TableBody>
-        </Table>
+      {/* Filters & Search */}
+      <div className="flex flex-col sm:flex-row items-center gap-4 border-b border-[var(--border)] pb-1">
+        <div className="flex items-center gap-1 overflow-x-auto no-scrollbar pb-2 sm:pb-0">
+          {severityTabs.map((tab) => (
+            <button
+              key={tab.value}
+              onClick={() => {
+                if (tab.value === "all") setSeverityFilter([]);
+                else setSeverityFilter([tab.value]);
+              }}
+              className={cn(
+                "px-4 py-2 text-sm font-medium border-b-2 transition-all whitespace-nowrap",
+                (tab.value === "all" ? severityFilter.length === 0 : severityFilter.includes(tab.value as any))
+                  ? "border-[var(--accent)] text-[var(--accent)]"
+                  : "border-transparent text-[var(--text-muted)] hover:text-[var(--text-secondary)] hover:border-[var(--border)]"
+              )}
+            >
+              {tab.label}
+              {tab.value === "all" && total > 0 && (
+                <span className="ml-2 px-1.5 py-0.5 rounded-full bg-[var(--surface-3)] text-[var(--text-muted)] text-[10px]">
+                  {total}
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
+        <div className="flex-1 w-full">
+          <SearchBar
+            placeholder="Search by ID, Order #, SKU..."
+            value={search}
+            onChange={setSearch}
+            className="max-w-md ml-auto"
+          />
+        </div>
       </div>
+
+      {/* Table Section */}
+      <div className="flex-1 bg-[var(--surface)] rounded-[var(--radius-lg)] border border-[var(--border)] shadow-sm overflow-hidden">
+        <DataTable
+          columns={columns}
+          data={exceptions}
+          keyExtractor={(row) => row.id}
+          onRowClick={handleRowClick}
+          loading={loading}
+          emptyMessage="All caught up!"
+          emptyAction={
+            <EmptyState
+              illustration="inbox"
+              title="All caught up!"
+              description="No exceptions currently need attention. Great job!"
+              action={<Button variant="secondary" onClick={loadExceptions}>Refresh View</Button>}
+            />
+          }
+        />
+      </div>
+
+      {/* Detail Drawer */}
+      <Drawer
+        open={isDrawerOpen}
+        onOpenChange={setIsDrawerOpen}
+        title="Exception Detail"
+        description={selectedException ? `${selectedException.type.replace(/_/g, " ")} — ${selectedException.id.slice(0, 8)}` : ""}
+        size="md"
+      >
+        {selectedException && (
+          <div className="flex flex-col gap-8">
+            {/* Status & Severity */}
+            <div className="flex items-center justify-between p-4 bg-[var(--surface-2)] rounded-[var(--radius-md)] border border-[var(--border)]">
+              <div className="flex flex-col gap-1">
+                <span className="text-[10px] uppercase tracking-wider text-[var(--text-muted)] font-semibold">Severity</span>
+                <Badge variant={selectedException.severity as any} dot size="md">
+                  {selectedException.severity.replace("_", " ")}
+                </Badge>
+              </div>
+              <div className="flex flex-col gap-1 text-right">
+                <span className="text-[10px] uppercase tracking-wider text-[var(--text-muted)] font-semibold">Status</span>
+                <div className="flex items-center gap-2 text-sm font-medium">
+                  <div className="h-2 w-2 rounded-full bg-[var(--accent)] animate-pulse" />
+                  Open / Pending
+                </div>
+              </div>
+            </div>
+
+            {/* Context Info */}
+            <div className="space-y-4">
+              <h4 className="text-sm font-semibold uppercase tracking-wider text-[var(--text-muted)]">Contextual Information</h4>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="p-3 border border-[var(--border)] rounded-[var(--radius-md)]">
+                  <span className="text-xs text-[var(--text-muted)] block mb-1">Order Reference</span>
+                  <span className="text-mono-base font-medium">{(selectedException.detailsJson as any)?.orderNumber || "N/A"}</span>
+                </div>
+                <div className="p-3 border border-[var(--border)] rounded-[var(--radius-md)]">
+                  <span className="text-xs text-[var(--text-muted)] block mb-1">SKU / Item</span>
+                  <span className="text-mono-base font-medium">{(selectedException.detailsJson as any)?.sku || "N/A"}</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Details JSON / Error Message */}
+            <div className="space-y-4">
+              <h4 className="text-sm font-semibold uppercase tracking-wider text-[var(--text-muted)]">Exception Details</h4>
+              <div className="bg-[var(--surface-3)] p-4 rounded-[var(--radius-md)] font-mono text-xs overflow-auto max-h-60">
+                <pre>{JSON.stringify(selectedException.detailsJson, null, 2)}</pre>
+              </div>
+            </div>
+
+            {/* Actions */}
+            <div className="mt-auto pt-8 flex flex-col gap-3">
+              <Button 
+                variant="primary" 
+                fullWidth 
+                size="lg" 
+                onClick={() => handleResolve(selectedException.id)}
+                isLoading={isResolving}
+                leftIcon={<CheckCircle className="h-4 w-4" />}
+              >
+                Resolve Exception
+              </Button>
+              <div className="grid grid-cols-2 gap-3">
+                <Button variant="secondary" size="md" leftIcon={<Clock className="h-4 w-4" />}>
+                  Snooze
+                </Button>
+                <Button variant="secondary" size="md" leftIcon={<UserPlus className="h-4 w-4" />}>
+                  Assign
+                </Button>
+              </div>
+              <Button variant="ghost" size="md" className="text-[var(--text-muted)]">
+                View Related Order
+              </Button>
+            </div>
+          </div>
+        )}
+      </Drawer>
     </div>
   );
-}
-
-// Helper to fix potential missing cn import in this client file
-function cn(...classes: any[]) {
-  return classes.filter(Boolean).join(" ");
 }
