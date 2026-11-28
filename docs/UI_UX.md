@@ -226,16 +226,16 @@
 
 ## 7. Layout Dimensions
 
-| Element | Value |
-| :--- | :--- |
-| Sidebar (expanded) | 240px |
-| Sidebar (collapsed) | 64px |
-| Header height | 48px |
-| Slide-over drawer | 420px (desktop), 100vw (mobile) |
-| Max content width | 1440px |
-| Content padding (desktop) | 24px |
-| Content padding (tablet) | 16px |
-| Content padding (mobile) | 12px |
+| Element | Value | Tailwind |
+| :--- | :--- | :--- |
+| Sidebar (expanded) | 256px | `w-64` |
+| Sidebar (collapsed) | 64px | `w-16` |
+| Header height | 48px | `h-12` |
+| Slide-over drawer | 420px (desktop), 100vw (mobile) | `w-80` / `w-full` |
+| Max content width | 1280px | `max-w-7xl` |
+| Content padding (desktop) | 24px | `p-6` |
+| Content padding (tablet) | 16px | `md:p-4` |
+| Content padding (mobile) | 12px | `p-3` |
 
 ## 8. Responsive Breakpoints
 
@@ -318,7 +318,7 @@ border-l-4 (severity color)
 ### 9.5 Slide-over Drawer
 ```css
 /* Overlay */
-fixed inset-0 bg-black/50 z-40 backdrop-blur-sm
+fixed inset-0 bg-black/50 z-40
 animation: fade-in 150ms ease-out
 
 /* Panel */
