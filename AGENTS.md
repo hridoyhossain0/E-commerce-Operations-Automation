@@ -69,6 +69,44 @@ E-commerce Operations Automation/
 
 ---
 
+## Code Style & Conventions
+
+### Imports
+- Always use the absolute `@/` alias (maps to `front_end/src/`), never long relative chains
+  (`../../../`).
+- Import order: framework → third-party → `@/` internal → relative → types.
+
+### Naming
+| Kind | Convention | Example |
+|------|-----------|---------|
+| Files & folders | `kebab-case` | `inbox-client.tsx`, `empty-state.tsx` |
+| Components | `PascalCase` | `ExceptionInboxClient` |
+| Variables & functions | `camelCase` | `loadExceptions`, `severityFilter` |
+| Types & interfaces | `PascalCase` | `InventoryFilters`, `ActionResult<T>` |
+| DB columns | `snake_case` in SQL, `camelCase` in Drizzle | `workspace_id` → `workspaceId` |
+
+### Components
+- **Server Components by default.** Add `"use client"` only for interactivity
+  (state, effects, event handlers, browser APIs).
+- One component per file; export named components, not defaults, for pages/clients.
+- Never hardcode hex colors — use the CSS variables documented below.
+
+### Database
+- Every operational table **must** carry a `workspace_id` foreign key.
+- Every query **must** be tenant-scoped — never fetch by `id` alone; always
+  `and(eq(table.id, id), eq(table.workspaceId, workspaceId))`.
+- Schema lives at `front_end/src/server/db/schema.ts` (single source of truth).
+- Never assume DB connectivity — verify in the Server Action and return
+  `{ success: false, error }` instead of throwing to the client.
+
+### Tailwind v4 utilities
+- The typography scale is defined with `@utility` in `src/app/globals.css`, so it
+  works in markup **and** inside `@apply` / variants (`md:text-h2`).
+- Do not redeclare them as plain `.class { }` rules — Tailwind v4 will not resolve
+  them inside `@apply` and the build will fail.
+
+---
+
 ## Design System: "Calm Triage" Aesthetic
 
 **References:** Linear (density, keyboard-first), Stripe (typography, monospace data), Raycast (refined controls), Vercel (simplicity).
@@ -131,18 +169,18 @@ E-commerce Operations Automation/
 --font-sans: 'Geist', system-ui, sans-serif;
 --font-mono: 'JetBrains Mono', 'SF Mono', monospace;
 
-/* Scale */
-.text-display    { font-size: 1.875rem; font-weight: 700; line-height: 1.2; letter-spacing: -0.02em; }
-.text-h1         { font-size: 1.5rem; font-weight: 700; line-height: 1.25; letter-spacing: -0.01em; }
-.text-h2         { font-size: 1.25rem; font-weight: 600; line-height: 1.3; letter-spacing: -0.01em; }
-.text-h3         { font-size: 1rem; font-weight: 600; line-height: 1.4; }
-.text-body-lg    { font-size: 1rem; font-weight: 400; line-height: 1.6; }
-.text-body       { font-size: 0.875rem; font-weight: 400; line-height: 1.5; }
-.text-body-sm    { font-size: 0.8125rem; font-weight: 400; line-height: 1.5; }
-.text-caption    { font-size: 0.6875rem; font-weight: 500; line-height: 1.4; letter-spacing: 0.02em; text-transform: uppercase; }
-.text-mono-xs    { font-size: 0.6875rem; font-family: var(--font-mono); line-height: 1.5; }
-.text-mono-sm    { font-size: 0.8125rem; font-family: var(--font-mono); line-height: 1.5; }
-.text-mono-base  { font-size: 0.875rem; font-family: var(--font-mono); line-height: 1.5; }
+/* Scale — declared with @utility in globals.css */
+@utility text-display    { font-size: 1.875rem; font-weight: 700; line-height: 1.2; letter-spacing: -0.02em; }
+@utility text-h1         { font-size: 1.5rem; font-weight: 700; line-height: 1.25; letter-spacing: -0.01em; }
+@utility text-h2         { font-size: 1.25rem; font-weight: 600; line-height: 1.3; letter-spacing: -0.01em; }
+@utility text-h3         { font-size: 1rem; font-weight: 600; line-height: 1.4; }
+@utility text-body-lg    { font-size: 1rem; font-weight: 400; line-height: 1.6; }
+@utility text-body       { font-size: 0.875rem; font-weight: 400; line-height: 1.5; }
+@utility text-body-sm    { font-size: 0.8125rem; font-weight: 400; line-height: 1.5; }
+@utility text-caption    { font-size: 0.6875rem; font-weight: 500; line-height: 1.4; letter-spacing: 0.02em; text-transform: uppercase; }
+@utility text-mono-xs    { font-size: 0.6875rem; font-family: var(--font-mono); line-height: 1.5; }
+@utility text-mono-sm    { font-size: 0.8125rem; font-family: var(--font-mono); line-height: 1.5; }
+@utility text-mono-base  { font-size: 0.875rem; font-family: var(--font-mono); line-height: 1.5; }
 ```
 
 **Rules:** Monospace for Order #, SKU, ID, timestamps, amounts. Weight 600 for table headers, buttons, badges. Uppercase + tracking for status labels.

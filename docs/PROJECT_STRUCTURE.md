@@ -132,7 +132,7 @@ commerceops/
 | `src/server/auth/` | Better Auth configuration and plugins |
 | `src/server/actions/` | Server Action implementations |
 | `src/lib/` | Shared utilities (exception rules, CSV parsing, sample data, formatting) |
-| `src/styles/` | Additional global styles (if needed beyond Tailwind) |
+| `src/proxy.ts` | Auth guard (Next.js 16 proxy convention) |
 
 ## Naming Conventions
 
