@@ -242,7 +242,7 @@ export function DataTable<T>({
           {selectable && (
             <TableHead className="w-10">
               <Checkbox
-                checked={isAllSelected}
+                checked={isIndeterminate ? "indeterminate" : isAllSelected}
                 onCheckedChange={handleSelectAll}
                 aria-label={isAllSelected ? "Deselect all" : "Select all"}
               />
@@ -298,7 +298,7 @@ export function DataTable<T>({
                   )}
                   style={{ textAlign: column.align || "left" }}
                 >
-                  {column.render ? column.render(row, index) : String((row as any)[column.key] ?? "—")}
+                  {column.render ? column.render(row, index) : String((row as Record<string, unknown>)[column.key] ?? "—")}
                 </TableCell>
               ))}
             </TableRow>

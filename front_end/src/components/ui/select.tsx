@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import * as SelectPrimitive from "@radix-ui/react-select";
-import { Check, ChevronDown, ChevronUp } from "lucide-react";
+import { Check, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export interface SelectProps extends React.ComponentPropsWithoutRef<typeof SelectPrimitive.Root> {
@@ -158,8 +158,9 @@ interface SelectFieldProps extends SelectProps {
 }
 
 const SelectField = React.forwardRef<HTMLDivElement, SelectFieldProps>(
-  ({ label, hint, error, placeholder, options, name, value, onValueChange, required, id, ...props }, ref) => {
-    const selectId = id || `select-${React.useId()}`;
+  ({ label, hint, error, placeholder, options, value, onValueChange, required, id, ...props }, ref) => {
+    const generatedId = React.useId();
+    const selectId = id || `select-${generatedId}`;
 
     return (
       <div className="w-full" ref={ref}>

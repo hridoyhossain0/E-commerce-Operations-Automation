@@ -4,7 +4,7 @@ import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "./button";
 
-export interface DialogProps extends React.ComponentPropsWithoutRef<typeof DialogPrimitive.Root> {}
+export type DialogProps = React.ComponentPropsWithoutRef<typeof DialogPrimitive.Root>;
 
 const Dialog = DialogPrimitive.Root;
 Dialog.displayName = DialogPrimitive.Root.displayName;

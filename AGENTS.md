@@ -52,7 +52,7 @@ E-commerce Operations Automation/
 │   │   │   ├── actions/         # Server Actions (orders, inventory, triage, workspace)
 │   │   │   ├── auth/            # Better Auth config (server)
 │   │   │   └── db/              # Drizzle schema, migrations, seed, index
-│   │   ├── middleware.ts        # Next.js middleware (auth, tenant)
+│   │   ├── proxy.ts             # Next.js proxy (auth, tenant)
 │   │   └── styles/              # Additional globals if needed
 │   ├── public/                  # Static assets
 │   ├── package.json
@@ -60,19 +60,12 @@ E-commerce Operations Automation/
 │   ├── next.config.ts
 │   ├── drizzle.config.ts
 │   └── eslint.config.mjs
-└── back_end/                    # Hono API (TypeScript, Drizzle, Better Auth)
-    ├── src/
-    │   ├── index.ts             # Entry point
-    │   ├── auth/                # Better Auth config
-    │   ├── db/                  # Drizzle schema, connection
-    │   ├── routes/              # API routes (REST)
-    │   ├── services/            # Business logic
-    │   ├── middleware/          # Hono middleware
-    │   └── utils/               # Helpers
-    ├── package.json
-    ├── tsconfig.json
-    └── drizzle.config.ts
 ```
+
+> **Architecture note:** This is a single Next.js application. There is no separate
+> API server — all data access, auth, and business logic live in `front_end/src/server/`
+> and are exposed through Server Actions. Database migrations are owned exclusively by
+> `front_end/drizzle.config.ts`.
 
 ---
 
@@ -492,10 +485,9 @@ toast.error("Failed to resolve", { title: "Error", description: error });
 | Add Server Action | `front_end/src/server/actions/<domain>.ts` |
 | Modify DB schema | `front_end/src/server/db/schema.ts` |
 | Add API route | `front_end/src/app/api/<route>/route.ts` |
-| Backend API route | `back_end/src/routes/<domain>.ts` |
-| Backend service | `back_end/src/services/<domain>.ts` |
-| Auth config (FE) | `front_end/src/server/auth/index.ts` |
-| Auth config (BE) | `back_end/src/auth/index.ts` |
+| Add business logic | `front_end/src/server/actions/<domain>.ts` |
+| Auth config | `front_end/src/server/auth/index.ts` |
+| Run DB migration | `cd front_end && npm run db:migrate` |
 | Global styles | `front_end/src/app/globals.css` |
-| Middleware | `front_end/src/middleware.ts` |
+| Auth guard | `front_end/src/proxy.ts` |
 | Design system doc | `docs/UI_UX.md` |

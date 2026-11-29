@@ -11,8 +11,6 @@ import {
   BarChart,
   BookOpen,
   AlertCircle,
-  AlertTriangle,
-  Info,
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
@@ -151,12 +149,6 @@ interface NavLinkProps {
 }
 
 function NavLink({ href, label, icon: Icon, badge, badgeVariant, isActive, collapsed }: NavLinkProps) {
-  const badgeStyles = {
-    critical: "bg-[var(--critical-bg)] text-[var(--critical-text)] border border-[var(--critical-border)]",
-    warning: "bg-[var(--warning-bg)] text-[var(--warning-text)] border border-[var(--warning-border)]",
-    info: "bg-[var(--info-bg)] text-[var(--info-text)] border border-[var(--info-border)]",
-  };
-
   return (
     <a
       href={href}

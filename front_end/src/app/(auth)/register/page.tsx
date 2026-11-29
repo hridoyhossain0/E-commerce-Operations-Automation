@@ -44,7 +44,7 @@ function RegisterForm() {
         router.push(redirect);
         router.refresh();
       }
-    } catch (error) {
+    } catch {
       toast.error("An unexpected error occurred", { title: "Error" });
     } finally {
       setIsLoading(false);

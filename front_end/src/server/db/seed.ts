@@ -1,5 +1,5 @@
 import { db } from "@/server/db";
-import { workspaces, workspaceMembers, orders, orderItems, inventoryItems, exceptions, exceptionRules } from "@/server/db/schema";
+import { orders, orderItems, inventoryItems, exceptions, exceptionRules } from "@/server/db/schema";
 import { eq } from "drizzle-orm";
 
 export async function seedSampleData(workspaceId: string) {

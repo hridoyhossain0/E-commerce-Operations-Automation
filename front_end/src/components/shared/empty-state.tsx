@@ -2,8 +2,7 @@
 
 import * as React from "react";
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
-import { Inbox, Package, Box, Search, BookOpen, AlertCircle } from "lucide-react";
+import { Inbox, Package, Box, Search, BookOpen, AlertCircle, type LucideIcon } from "lucide-react";
 
 type IllustrationType = "inbox" | "order" | "box" | "search" | "book" | "alert";
 
@@ -15,7 +14,7 @@ interface EmptyStateProps {
   className?: string;
 }
 
-const illustrations: Record<IllustrationType, React.ComponentType<{ className?: string }>> = {
+const illustrations: Record<IllustrationType, LucideIcon> = {
   inbox: Inbox,
   order: Package,
   box: Box,

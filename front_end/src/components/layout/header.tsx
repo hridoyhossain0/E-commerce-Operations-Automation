@@ -1,12 +1,13 @@
 "use client";
 
 import * as React from "react";
-import { Search, Bell, HelpCircle, Sun, Moon, Monitor } from "lucide-react";
+import { Search, Bell, HelpCircle, Sun, Moon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { WorkspaceSwitcher } from "./workspace-switcher";
 import { useTheme } from "next-themes";
+import { useRouter } from "next/navigation";
 
 interface HeaderProps {
   onToggleSidebar?: () => void;
@@ -25,7 +26,6 @@ interface HeaderProps {
 export function Header({
   onToggleSidebar,
   sidebarCollapsed = false,
-  workspaceName,
   currentWorkspace,
   workspaces = [],
   onSwitchWorkspace,
@@ -35,7 +35,8 @@ export function Header({
   onSignOut,
   unreadNotifications = 0,
 }: HeaderProps) {
-  const { theme, setTheme, resolvedTheme } = useTheme();
+  const { setTheme, resolvedTheme } = useTheme();
+  const router = useRouter();
   const [searchQuery, setSearchQuery] = React.useState("");
   const [showSearch, setShowSearch] = React.useState(false);
 
@@ -43,7 +44,7 @@ export function Header({
     e.preventDefault();
     if (searchQuery.trim()) {
       // Navigate to search results or filter current page
-      window.location.href = `/search?q=${encodeURIComponent(searchQuery.trim())}`;
+      router.push(`/search?q=${encodeURIComponent(searchQuery.trim())}`);
     }
   };
 

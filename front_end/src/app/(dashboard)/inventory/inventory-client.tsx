@@ -5,24 +5,40 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { SearchBar } from "@/components/shared/search-bar";
-import { getInventoryAction, adjustStockAction } from "@/server/actions/inventory";
+import { getInventoryAction } from "@/server/actions/inventory";
+import type { InventoryItem } from "@/server/db/schema";
 
 export function InventoryPageClient() {
-  const [inventory, setInventory] = React.useState<any[]>([]);
+  const [inventory, setInventory] = React.useState<InventoryItem[]>([]);
   const [loading, setLoading] = React.useState(true);
 
-  const loadInventory = async () => {
-    setLoading(true);
-    const result = await getInventoryAction("workspace-id-placeholder");
+  const fetchInventory = React.useCallback(async () => {
+    const result = await getInventoryAction({});
     if (result.success) {
-      setInventory(result.data || []);
+      setInventory(result.data.items);
     }
     setLoading(false);
-  };
+  }, []);
 
   React.useEffect(() => {
-    loadInventory();
+    let cancelled = false;
+    void (async () => {
+      const result = await getInventoryAction({});
+      if (cancelled) return;
+      if (result.success) {
+        setInventory(result.data.items);
+      }
+      setLoading(false);
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, []);
+
+  const loadInventory = React.useCallback(async () => {
+    setLoading(true);
+    await fetchInventory();
+  }, [fetchInventory]);
 
   return (
     <div className="flex flex-col gap-6">

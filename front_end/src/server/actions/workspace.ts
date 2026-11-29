@@ -4,8 +4,8 @@ import { auth } from "@/server/auth";
 import { headers } from "next/headers";
 import { db } from "@/server/db";
 import * as schema from "@/server/db/schema";
-import { eq, and, desc, count } from "drizzle-orm";
-import { getActiveWorkspaceId, verifyWorkspaceAccess, hasRole, requireRole, getWorkspaceRole } from "@/server/db";
+import { eq, and, desc } from "drizzle-orm";
+import { getActiveWorkspaceId, verifyWorkspaceAccess, requireRole, getWorkspaceRole } from "@/server/db";
 import type { Workspace, WorkspaceMember, WorkspaceRole } from "@/server/db/schema";
 
 export type ActionResult<T> = { success: true; data: T } | { success: false; error: string };
@@ -307,7 +307,8 @@ export async function removeMemberAction(
 
     // Can't remove someone with higher or equal role
     const hierarchy: Record<WorkspaceRole, number> = { owner: 3, admin: 2, operator: 1 };
-    if (hierarchy[member[0].role] >= hierarchy[userRole!]) {
+    const memberRole = member[0].role as WorkspaceRole;
+    if ((hierarchy[memberRole] ?? 0) >= (hierarchy[userRole!] ?? 0)) {
       return { success: false, error: "Cannot remove member with role equal or higher than your own" };
     }
 

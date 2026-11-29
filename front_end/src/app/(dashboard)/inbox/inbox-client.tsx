@@ -7,18 +7,26 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { SearchBar } from "@/components/shared/search-bar";
 import { Drawer } from "@/components/ui/drawer";
-import { EmptyState } from "@/shared/empty-state";
-import { 
-  getExceptionsAction, 
-  resolveExceptionAction, 
-  snoozeExceptionAction,
-  assignExceptionAction,
-  getExceptionAction
+import { EmptyState } from "@/components/shared/empty-state";
+import {
+  getExceptionsAction,
+  resolveExceptionAction,
 } from "@/server/actions/triage";
-import type { Exception, ExceptionSeverity, ExceptionStatus } from "@/server/db/schema";
+import type { Exception, ExceptionSeverity } from "@/server/db/schema";
 import { toast } from "sonner";
-import { AlertCircle, Clock, CheckCircle, UserPlus, MoreHorizontal, ExternalLink } from "lucide-react";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Clock, CheckCircle, UserPlus } from "lucide-react";
+
+type ExceptionDetails = { orderNumber?: string; sku?: string };
+
+function detailsOf(json: unknown): ExceptionDetails {
+  return (json ?? {}) as ExceptionDetails;
+}
+
+const severityVariant: Record<ExceptionSeverity, "critical" | "warning" | "info"> = {
+  critical: "critical",
+  warning: "warning",
+  needs_info: "info",
+};
 
 export function ExceptionInboxClient() {
   const [exceptions, setExceptions] = React.useState<Exception[]>([]);
@@ -30,26 +38,51 @@ export function ExceptionInboxClient() {
   const [isDrawerOpen, setIsDrawerOpen] = React.useState(false);
   const [isResolving, setIsResolving] = React.useState(false);
 
-  const loadExceptions = async () => {
-    setLoading(true);
-    const result = await getExceptionsAction({
-      search,
-      severity: severityFilter,
-      status: ["open"],
-    });
+  const fetchExceptions = React.useCallback(
+    async (searchTerm: string, severities: ExceptionSeverity[]) => {
+      const result = await getExceptionsAction({
+        search: searchTerm,
+        severity: severities,
+        status: ["open"],
+      });
 
-    if (result.success) {
-      setExceptions(result.data.exceptions);
-      setTotal(result.data.total);
-    } else {
-      toast.error("Failed to load exceptions", { description: result.error });
-    }
-    setLoading(false);
-  };
+      if (result.success) {
+        setExceptions(result.data.exceptions);
+        setTotal(result.data.total);
+      } else {
+        toast.error("Failed to load exceptions", { description: result.error });
+      }
+      setLoading(false);
+    },
+    []
+  );
 
   React.useEffect(() => {
-    loadExceptions();
+    let cancelled = false;
+    void (async () => {
+      const result = await getExceptionsAction({
+        search,
+        severity: severityFilter,
+        status: ["open"],
+      });
+      if (cancelled) return;
+      if (result.success) {
+        setExceptions(result.data.exceptions);
+        setTotal(result.data.total);
+      } else {
+        toast.error("Failed to load exceptions", { description: result.error });
+      }
+      setLoading(false);
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [search, severityFilter]);
+
+  const loadExceptions = React.useCallback(async () => {
+    setLoading(true);
+    await fetchExceptions(search, severityFilter);
+  }, [fetchExceptions, search, severityFilter]);
 
   const handleRowClick = (exception: Exception) => {
     setSelectedException(exception);
@@ -100,7 +133,7 @@ export function ExceptionInboxClient() {
       header: "Reference",
       render: (row: Exception) => (
         <div className="flex items-center gap-2">
-          <span className="font-mono text-sm">{(row.detailsJson as any)?.orderNumber || (row.detailsJson as any)?.sku || "—"}</span>
+          <span className="font-mono text-sm">{detailsOf(row.detailsJson).orderNumber || detailsOf(row.detailsJson).sku || "—"}</span>
         </div>
       )
     },
@@ -108,7 +141,7 @@ export function ExceptionInboxClient() {
       key: "severity",
       header: "Severity",
       render: (row: Exception) => (
-        <Badge variant={row.severity as any} dot>
+        <Badge variant={severityVariant[row.severity as ExceptionSeverity]} dot>
           {row.severity.replace("_", " ")}
         </Badge>
       )
@@ -168,7 +201,7 @@ export function ExceptionInboxClient() {
               }}
               className={cn(
                 "px-4 py-2 text-sm font-medium border-b-2 transition-all whitespace-nowrap",
-                (tab.value === "all" ? severityFilter.length === 0 : severityFilter.includes(tab.value as any))
+                (tab.value === "all" ? severityFilter.length === 0 : severityFilter.includes(tab.value))
                   ? "border-[var(--accent)] text-[var(--accent)]"
                   : "border-transparent text-[var(--text-muted)] hover:text-[var(--text-secondary)] hover:border-[var(--border)]"
               )}
@@ -226,7 +259,7 @@ export function ExceptionInboxClient() {
             <div className="flex items-center justify-between p-4 bg-[var(--surface-2)] rounded-[var(--radius-md)] border border-[var(--border)]">
               <div className="flex flex-col gap-1">
                 <span className="text-[10px] uppercase tracking-wider text-[var(--text-muted)] font-semibold">Severity</span>
-                <Badge variant={selectedException.severity as any} dot size="md">
+                <Badge variant={severityVariant[selectedException.severity as ExceptionSeverity]} dot size="md">
                   {selectedException.severity.replace("_", " ")}
                 </Badge>
               </div>
@@ -245,11 +278,11 @@ export function ExceptionInboxClient() {
               <div className="grid grid-cols-2 gap-4">
                 <div className="p-3 border border-[var(--border)] rounded-[var(--radius-md)]">
                   <span className="text-xs text-[var(--text-muted)] block mb-1">Order Reference</span>
-                  <span className="text-mono-base font-medium">{(selectedException.detailsJson as any)?.orderNumber || "N/A"}</span>
+                  <span className="text-mono-base font-medium">{detailsOf(selectedException.detailsJson).orderNumber || "N/A"}</span>
                 </div>
                 <div className="p-3 border border-[var(--border)] rounded-[var(--radius-md)]">
                   <span className="text-xs text-[var(--text-muted)] block mb-1">SKU / Item</span>
-                  <span className="text-mono-base font-medium">{(selectedException.detailsJson as any)?.sku || "N/A"}</span>
+                  <span className="text-mono-base font-medium">{detailsOf(selectedException.detailsJson).sku || "N/A"}</span>
                 </div>
               </div>
             </div>

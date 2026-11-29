@@ -4,8 +4,8 @@ import { auth } from "@/server/auth";
 import { headers } from "next/headers";
 import { db } from "@/server/db";
 import * as schema from "@/server/db/schema";
-import { eq, and, desc, or, ilike, count, sql } from "drizzle-orm";
-import { getActiveWorkspaceId, verifyWorkspaceAccess } from "@/server/db";
+import { eq, and, or, ilike, count, sql, type SQL } from "drizzle-orm";
+import { getActiveWorkspaceId } from "@/server/db";
 import type { Order, OrderItem } from "@/server/db/schema";
 
 export type ActionResult<T> = { success: true; data: T } | { success: false; error: string };
@@ -57,7 +57,7 @@ export async function getOrdersAction(
       sortOrder = "desc",
     } = filters;
 
-    const conditions = [eq(schema.orders.workspaceId, workspaceId)];
+    const conditions: (SQL | undefined)[] = [eq(schema.orders.workspaceId, workspaceId)];
 
     if (status && status.length > 0) {
       conditions.push(or(...status.map(s => eq(schema.orders.fulfillmentStatus, s))));

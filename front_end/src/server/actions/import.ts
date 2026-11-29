@@ -4,9 +4,9 @@ import { auth } from "@/server/auth";
 import { headers } from "next/headers";
 import { db } from "@/server/db";
 import * as schema from "@/server/db/schema";
-import { eq, and, desc, count } from "drizzle-orm";
-import { getActiveWorkspaceId, verifyWorkspaceAccess, hasRole, requireRole } from "@/server/db";
-import type { ImportAuditLog, WorkspaceRole } from "@/server/db/schema";
+import { eq, and, desc, count, or, type SQL } from "drizzle-orm";
+import { getActiveWorkspaceId } from "@/server/db";
+import type { ImportAuditLog } from "@/server/db/schema";
 
 export type ActionResult<T> = { success: true; data: T } | { success: false; error: string };
 
@@ -28,18 +28,6 @@ async function getWorkspaceId(): Promise<string> {
   return getActiveWorkspaceId(session.user.id, await headers());
 }
 
-async function getUserRole(): Promise<WorkspaceRole | null> {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) return null;
-  const workspaceId = await getWorkspaceId();
-  const role = await db
-    .select({ role: schema.workspaceMembers.role })
-    .from(schema.workspaceMembers)
-    .where(and(eq(schema.workspaceMembers.workspaceId, workspaceId), eq(schema.workspaceMembers.userId, session.user.id)))
-    .limit(1);
-  return (role[0]?.role as WorkspaceRole) ?? null;
-}
-
 /**
  * Get import audit logs for the current workspace
  */
@@ -51,7 +39,7 @@ export async function getImportsAction(
 
     const { status, limit = 50, offset = 0 } = filters;
 
-    const conditions = [eq(schema.importAuditLogs.workspaceId, workspaceId)];
+    const conditions: (SQL | undefined)[] = [eq(schema.importAuditLogs.workspaceId, workspaceId)];
 
     if (status && status.length > 0) {
       conditions.push(or(...status.map(s => eq(schema.importAuditLogs.status, s))));
@@ -217,7 +205,6 @@ export async function importOrdersAction(
     const workspaceId = await getWorkspaceId();
 
     const { headers, rows } = csvData;
-    const imported = 0;
     const errors: Array<{ row: number; field: string; message: string }> = [];
 
     // Reverse mapping: target field -> CSV column index

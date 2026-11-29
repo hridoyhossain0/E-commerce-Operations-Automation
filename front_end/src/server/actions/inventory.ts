@@ -4,7 +4,7 @@ import { auth } from "@/server/auth";
 import { headers } from "next/headers";
 import { db } from "@/server/db";
 import * as schema from "@/server/db/schema";
-import { eq, and, desc, or, ilike, count, sql } from "drizzle-orm";
+import { eq, and, or, ilike, count, sql, type SQL } from "drizzle-orm";
 import { getActiveWorkspaceId, verifyWorkspaceAccess } from "@/server/db";
 import type { InventoryItem } from "@/server/db/schema";
 
@@ -53,7 +53,7 @@ export async function getInventoryAction(
       sortOrder = "asc",
     } = filters;
 
-    const conditions = [eq(schema.inventoryItems.workspaceId, workspaceId)];
+    const conditions: (SQL | undefined)[] = [eq(schema.inventoryItems.workspaceId, workspaceId)];
 
     if (status && status.length > 0) {
       conditions.push(or(...status.map(s => eq(schema.inventoryItems.status, s))));
@@ -145,7 +145,11 @@ export async function getInventoryItemAction(
 export async function adjustInventoryAction(
   itemId: string,
   delta: number,
+  // `reason` and `reference` are part of the public API contract and are
+  // recorded once the adjustment-ledger table exists (see TODO below).
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   reason: string,
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   reference?: string
 ): Promise<ActionResult<InventoryItem>> {
   try {

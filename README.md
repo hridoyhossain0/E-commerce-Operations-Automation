@@ -10,16 +10,20 @@ A modern, minimal, and calm operations triage dashboard for small Shopify stores
 
 ```bash
 # 1. Install dependencies
+cd front_end
 npm install
 
 # 2. Set up environment variables
-cp .env.example .env
-# Edit .env with your Neon connection string and Better Auth settings
+cp ../.env.example .env.local
+# Edit .env.local with your Neon connection string and Better Auth settings
 
-# 3. Run development server
+# 3. Apply database migrations
+npm run db:migrate
+
+# 4. Run development server
 npm run dev
 
-# 4. Open http://localhost:3000
+# 5. Open http://localhost:3000
 ```
 
 ---
@@ -33,6 +37,10 @@ npm run dev
 | `npm run start` | Start production server |
 | `npm run lint` | Run ESLint |
 | `npm run typecheck` | Run TypeScript type check |
+| `npm run db:migrate` | Apply pending database migrations |
+| `npm run db:seed` | Seed sample workspace data |
+
+> All scripts are run from `front_end/`. This project is a single Next.js app — there is no separate API server.
 
 ---
 

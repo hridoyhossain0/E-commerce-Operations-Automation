@@ -69,6 +69,10 @@ export function WorkspaceSwitcher({
               <div className="flex items-center gap-3">
                 <div className="h-8 w-8 rounded-full bg-[var(--accent-bg)] flex items-center justify-center">
                   {user.image ? (
+                    // Avatar URLs come from arbitrary OAuth providers, so a
+                    // static remotePatterns allow-list in next.config.ts would
+                    // not cover them. Keep a plain <img> for this case.
+                    // eslint-disable-next-line @next/next/no-img-element
                     <img src={user.image} alt="" className="h-8 w-8 rounded-full" />
                   ) : (
                     <User className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />

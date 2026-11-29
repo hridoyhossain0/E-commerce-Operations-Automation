@@ -4,8 +4,8 @@ import { auth } from "@/server/auth";
 import { headers } from "next/headers";
 import { db } from "@/server/db";
 import * as schema from "@/server/db/schema";
-import { eq, and, desc, or, ilike, count } from "drizzle-orm";
-import { getActiveWorkspaceId, verifyWorkspaceAccess, hasRole, requireRole } from "@/server/db";
+import { eq, and, desc, or, ilike, count, sql, type SQL } from "drizzle-orm";
+import { getActiveWorkspaceId, requireRole } from "@/server/db";
 import type { ExceptionRule, WorkspaceRole } from "@/server/db/schema";
 
 export type ActionResult<T> = { success: true; data: T } | { success: false; error: string };
@@ -53,7 +53,7 @@ export async function getRulesAction(
 
     const { isActive, severity, search, limit = 50, offset = 0 } = filters;
 
-    const conditions = [eq(schema.exceptionRules.workspaceId, workspaceId)];
+    const conditions: (SQL | undefined)[] = [eq(schema.exceptionRules.workspaceId, workspaceId)];
 
     if (isActive !== undefined) {
       conditions.push(eq(schema.exceptionRules.isActive, isActive));
@@ -313,7 +313,7 @@ export async function testRuleAction(
     // This is a simplified test - in reality you'd evaluate the rule condition
     // against actual data. For now, return mock results based on condition type.
     let matchedCount = 0;
-    let sampleMatches: Array<{ id: string; type: string }> = [];
+    const sampleMatches: Array<{ id: string; type: string }> = [];
 
     switch (r.conditionType) {
       case "threshold":

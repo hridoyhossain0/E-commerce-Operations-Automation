@@ -15,7 +15,8 @@ const Checkbox = React.forwardRef<
   React.ElementRef<typeof CheckboxPrimitive.Root>,
   CheckboxProps
 >(({ className, label, description, id, ...props }, ref) => {
-  const checkboxId = id || `checkbox-${React.useId()}`;
+  const generatedId = React.useId();
+  const checkboxId = id || `checkbox-${generatedId}`;
 
   return (
     <div className="flex items-start gap-3">

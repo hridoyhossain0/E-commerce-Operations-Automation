@@ -4,8 +4,8 @@ import { auth } from "@/server/auth";
 import { headers } from "next/headers";
 import { db } from "@/server/db";
 import * as schema from "@/server/db/schema";
-import { eq, and, desc, or, ilike, count, sql } from "drizzle-orm";
-import { withWorkspace, verifyWorkspaceAccess, getActiveWorkspaceId } from "@/server/db";
+import { eq, and, desc, or, ilike, count, sql, type SQL } from "drizzle-orm";
+import { verifyWorkspaceAccess, getActiveWorkspaceId } from "@/server/db";
 import type { Exception, ExceptionSeverity, ExceptionStatus, ExceptionType } from "@/server/db/schema";
 
 export type ActionResult<T> = { success: true; data: T } | { success: false; error: string };
@@ -42,7 +42,7 @@ export async function getExceptionsAction(
     
     const { severity, status, type, search, limit = 50, offset = 0 } = filters;
 
-    const conditions = [eq(schema.exceptions.workspaceId, workspaceId)];
+    const conditions: (SQL | undefined)[] = [eq(schema.exceptions.workspaceId, workspaceId)];
 
     if (severity && severity.length > 0) {
       conditions.push(or(...severity.map(s => eq(schema.exceptions.severity, s))));

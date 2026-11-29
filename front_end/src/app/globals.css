@@ -220,18 +220,68 @@ body {
    Utility Classes (for component usage)
    ============================================================================ */
 
-/* Typography scale */
-.text-display    { font-size: 1.875rem; font-weight: 700; line-height: 1.2; letter-spacing: -0.02em; }
-.text-h1         { font-size: 1.5rem; font-weight: 700; line-height: 1.25; letter-spacing: -0.01em; }
-.text-h2         { font-size: 1.25rem; font-weight: 600; line-height: 1.3; letter-spacing: -0.01em; }
-.text-h3         { font-size: 1rem; font-weight: 600; line-height: 1.4; }
-.text-body-lg    { font-size: 1rem; font-weight: 400; line-height: 1.6; }
-.text-body       { font-size: 0.875rem; font-weight: 400; line-height: 1.5; }
-.text-body-sm    { font-size: 0.8125rem; font-weight: 400; line-height: 1.5; }
-.text-caption    { font-size: 0.6875rem; font-weight: 500; line-height: 1.4; letter-spacing: 0.02em; text-transform: uppercase; }
-.text-mono-xs    { font-size: 0.6875rem; font-family: var(--font-mono); line-height: 1.5; }
-.text-mono-sm    { font-size: 0.8125rem; font-family: var(--font-mono); line-height: 1.5; }
-.text-mono-base  { font-size: 0.875rem; font-family: var(--font-mono); line-height: 1.5; }
+/* Typography scale — declared as Tailwind v4 utilities so they work in
+   markup AND inside @apply / variants (e.g. md:text-h2). */
+@utility text-display {
+  font-size: 1.875rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+@utility text-h1 {
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+@utility text-h2 {
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+@utility text-h3 {
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+@utility text-body-lg {
+  font-size: 1rem;
+  font-weight: 400;
+  line-height: 1.6;
+}
+@utility text-body {
+  font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 1.5;
+}
+@utility text-body-sm {
+  font-size: 0.8125rem;
+  font-weight: 400;
+  line-height: 1.5;
+}
+@utility text-caption {
+  font-size: 0.6875rem;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+@utility text-mono-xs {
+  font-size: 0.6875rem;
+  font-family: var(--font-mono);
+  line-height: 1.5;
+}
+@utility text-mono-sm {
+  font-size: 0.8125rem;
+  font-family: var(--font-mono);
+  line-height: 1.5;
+}
+@utility text-mono-base {
+  font-size: 0.875rem;
+  font-family: var(--font-mono);
+  line-height: 1.5;
+}
 
 /* Tabular numbers for monospace data */
 .tabular-nums {

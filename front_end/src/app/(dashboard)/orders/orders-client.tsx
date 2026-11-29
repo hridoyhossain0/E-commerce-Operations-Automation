@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { cn } from "@/lib/utils";
 import { DataTable } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -10,20 +9,21 @@ import { Drawer } from "@/components/ui/drawer";
 import { getOrdersAction } from "@/server/actions/orders";
 import type { Order } from "@/server/db/schema";
 import { toast } from "sonner";
-import { Package, ChevronRight } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { EmptyState } from "@/components/shared/empty-state";
 
+type OrderRow = Order & { itemCount: number };
+
 export function OrdersPageClient() {
-  const [orders, setOrders] = React.useState<(Order & { itemCount: number })[]>([]);
+  const [orders, setOrders] = React.useState<OrderRow[]>([]);
   const [total, setTotal] = React.useState(0);
   const [loading, setLoading] = React.useState(true);
   const [search, setSearch] = React.useState("");
-  const [selectedOrder, setSelectedOrder] = React.useState<Order & { itemCount: number } | null>(null);
+  const [selectedOrder, setSelectedOrder] = React.useState<OrderRow | null>(null);
   const [isDrawerOpen, setIsDrawerOpen] = React.useState(false);
 
-  const loadOrders = async () => {
-    setLoading(true);
-    const result = await getOrdersAction({ search });
+  const fetchOrders = React.useCallback(async (searchTerm: string) => {
+    const result = await getOrdersAction({ search: searchTerm });
     if (result.success) {
       setOrders(result.data.orders);
       setTotal(result.data.total);
@@ -31,23 +31,42 @@ export function OrdersPageClient() {
       toast.error("Failed to load orders", { description: result.error });
     }
     setLoading(false);
-  };
+  }, []);
 
   React.useEffect(() => {
-    loadOrders();
+    let cancelled = false;
+    void (async () => {
+      const result = await getOrdersAction({ search });
+      if (cancelled) return;
+      if (result.success) {
+        setOrders(result.data.orders);
+        setTotal(result.data.total);
+      } else {
+        toast.error("Failed to load orders", { description: result.error });
+      }
+      setLoading(false);
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [search]);
+
+  const loadOrders = React.useCallback(async () => {
+    setLoading(true);
+    await fetchOrders(search);
+  }, [fetchOrders, search]);
 
   const columns = [
     {
       key: "orderNumber",
       header: "Order #",
       className: "font-mono font-medium",
-      render: (row: any) => row.orderNumber
+      render: (row: OrderRow) => row.orderNumber
     },
     {
       key: "customer",
       header: "Customer",
-      render: (row: any) => (
+      render: (row: OrderRow) => (
         <div className="flex flex-col">
           <span className="text-sm font-medium">{row.customerName}</span>
           <span className="text-xs text-[var(--text-muted)]">{row.customerEmail}</span>
@@ -58,12 +77,12 @@ export function OrdersPageClient() {
       key: "totalAmount",
       header: "Total",
       className: "text-right font-mono tabular-nums",
-      render: (row: any) => `$${(row.totalAmount / 100).toFixed(2)}`
+      render: (row: OrderRow) => `$${(row.totalAmount / 100).toFixed(2)}`
     },
     {
       key: "status",
       header: "Status",
-      render: (row: any) => (
+      render: (row: OrderRow) => (
         <div className="flex flex-col gap-1 items-start">
           <Badge variant={row.fulfillmentStatus === "delivered" ? "success" : row.fulfillmentStatus === "exception" ? "critical" : "default"}>
             {row.fulfillmentStatus}
@@ -77,7 +96,7 @@ export function OrdersPageClient() {
     {
       key: "createdAt",
       header: "Date",
-      render: (row: any) => new Date(row.orderDate).toLocaleDateString()
+      render: (row: OrderRow) => new Date(row.orderDate).toLocaleDateString()
     },
     {
       key: "actions",
@@ -92,7 +111,9 @@ export function OrdersPageClient() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-display">Orders</h1>
-          <p className="text-[var(--text-secondary)] text-sm">Monitor and manage all store orders.</p>
+          <p className="text-[var(--text-secondary)] text-sm">
+            Monitor and manage all store orders.{total > 0 && <span className="font-mono tabular-nums"> · {total} total</span>}
+          </p>
         </div>
         <Button variant="primary" size="sm">
           Export CSV

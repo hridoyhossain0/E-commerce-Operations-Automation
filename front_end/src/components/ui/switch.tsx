@@ -14,7 +14,8 @@ const Switch = React.forwardRef<
   React.ElementRef<typeof SwitchPrimitive.Root>,
   SwitchProps
 >(({ className, label, description, id, ...props }, ref) => {
-  const switchId = id || `switch-${React.useId()}`;
+  const generatedId = React.useId();
+  const switchId = id || `switch-${generatedId}`;
 
   return (
     <div className="flex items-center gap-3">

@@ -18,8 +18,7 @@ commerceops/
 │   ├── TESTING.md                 # Testing strategy
 │   ├── ROADMAP.md                 # Implementation milestones
 │   └── DEPLOYMENT.md              # Deployment & environment guide
-├── back_end/                      # Currently empty; reserved for future
-└── front_end/                     # Next.js 16 App Router frontend
+└── front_end/                     # Next.js 16 App Router — UI + Server Actions + DB
     ├── package.json
     ├── tsconfig.json
     ├── next.config.ts

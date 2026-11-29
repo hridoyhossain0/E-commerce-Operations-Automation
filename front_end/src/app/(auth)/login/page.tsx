@@ -31,7 +31,7 @@ function LoginForm() {
         router.push(redirect);
         router.refresh();
       }
-    } catch (error) {
+    } catch {
       toast.error("An unexpected error occurred", { title: "Error" });
     } finally {
       setIsLoading(false);
@@ -85,7 +85,7 @@ function LoginForm() {
         </form>
 
         <p className="text-center text-sm text-[var(--text-muted)] mt-6">
-          Don't have an account?{" "}
+          Don&apos;t have an account?{" "}
           <a href="/auth/register" className="text-[var(--accent)] hover:underline font-medium">
             Create one
           </a>

@@ -39,11 +39,13 @@ export function SearchBar({
   className,
 }: SearchBarProps) {
   const [localValue, setLocalValue] = React.useState(value);
-  const [showFilterMenu, setShowFilterMenu] = React.useState(false);
 
-  React.useEffect(() => {
+  // Sync with the controlled `value` prop during render (no effect needed).
+  const [prevValue, setPrevValue] = React.useState(value);
+  if (value !== prevValue) {
+    setPrevValue(value);
     setLocalValue(value);
-  }, [value]);
+  }
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const newValue = e.target.value;
